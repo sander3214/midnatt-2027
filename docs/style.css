@@ -1,0 +1,34 @@
+:root{color-scheme:dark;--gold:#ffda97;--edge:#a48b61}
+body{background:#070e20;color:#fff3dc;font:500 clamp(17px,1.5vw,25px)/1.45 DM,Arial,sans-serif}
+main{padding:0;max-width:none;min-height:100dvh;display:grid;place-items:center}
+.scene{width:min(100%,177.7778dvh);border-radius:0}
+#goldmenu>g,#full{cursor:pointer;outline:none}
+#goldmenu>g:is(:hover,:focus) rect{fill:#253451;stroke:#ffe9bd;stroke-width:4}
+#full:hover,#full:focus{color:white}
+body.playing .scene{position:fixed;inset:0;width:100%;height:100%;opacity:.3;z-index:-1}
+.playing .scene svg{display:none}
+#play{width:min(95%,1200px);text-align:center;padding:20px 0}
+nav,.actions,.row{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+nav{justify-content:space-between;margin-bottom:24px}
+button,label,input,summary{font:inherit}
+button,label,input{color:inherit;border:1px solid var(--edge);padding:.6em 1.1em;border-radius:12px;background:#111d33;max-width:100%}
+button,label,summary{cursor:pointer}
+button:hover,label:hover,button:focus-visible{border-color:#ffefbc;background:#293853}
+.primary{background:linear-gradient(120deg,#fff0cd,#ebbc79);color:#181727;font-weight:800}
+.primary:hover,.primary:focus-visible{background:#ffefce}
+h1,h3,p{margin:.45em auto}h1,h3{font:500 clamp(36px,5vw,78px)/1.22 Bod,Georgia,serif;color:var(--gold)}
+p{max-width:42em}h3{font-size:clamp(28px,4vw,60px)}
+small,summary,nav strong{color:var(--gold)}
+article,details{border:1px solid #887556;border-radius:20px;background:#0e172bee;padding:clamp(16px,3vw,44px);margin:18px auto}
+details{padding:14px;max-width:880px}
+.actions{margin-top:20px}
+img{max-width:100%;max-height:42dvh;object-fit:contain;border-radius:16px}
+.pair img{width:min(43%,38dvh);aspect-ratio:1;object-fit:cover}
+#time{font-size:clamp(50px,9vw,135px);font-variant-numeric:tabular-nums;line-height:1.1}
+.row{margin:10px auto;overflow-wrap:anywhere}.row span{min-width:9em}
+.row button{padding:.3em .7em}
+@media(max-aspect-ratio:1/1){
+body:not(.playing) .scene{width:100%;aspect-ratio:auto;height:auto}
+.scene svg{position:relative;display:block}
+nav{font-size:15px}nav strong{display:none}
+}

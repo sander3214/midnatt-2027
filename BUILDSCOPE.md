@@ -1,0 +1,1 @@
+A host operates four Norwegian party games on a shared screen for the transition into 2027. The page should open on any PC, keep answers hidden until revealed, and support later rounds with additional photos.

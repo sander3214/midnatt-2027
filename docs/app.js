@@ -2,21 +2,16 @@ const panel=$('#play')
 const rules=[
 'Alle skriver 2–3 lapper om noe pinlig eller overraskende som skjedde i 2026. Bland lappene, les én høyt og pek samtidig. De som peker feil, drikker. Blir du avslørt av over halvparten, drikker du også.',
 'Skriv ned to navn hver og før poengene på papir. Også de som er mikset, får gjette. Ett riktig navn gir 1 poeng, begge gir 2. Den som har færrest poeng etter runden, drikker.',
-'To deltakere får 60 sekunder hver. Finn på navn og pris, selg produktet og avslutt med et slagord. Publikum kårer vinneren med applaus. Taperen drikker.',
-'Velg personen som sendte bildet og én bløffer. Begge forteller hvordan de kjenner personen på bildet. Publikum får tre spørsmål og peker så samtidig. Lurer bløfferen flertallet, deler bløfferen ut 3 slurker. Ellers drikker bløfferen.'
+'To deltakere deler to minutter per produkt. Finn på navn og pris, selg produktet og avslutt med et slagord. Publikum kårer vinneren med applaus. Taperen drikker.',
+'Velg personen som sendte bildet og én bløffer. Dere har to minutter til å fortelle hvordan dere kjenner personen på bildet. Publikum får tre spørsmål og peker så samtidig. Lurer bløfferen flertallet, deler bløfferen ut 3 slurker. Ellers drikker bløfferen.'
 ]
-let game=-1,round=0,phase=0,end=0,left=0,counts={mixes:1,products:6}
+let game=-1,round=0,phase=0,timer=0,counts={mixes:1,products:6}
 const extras=[[],[],[],[]],cache=new Map()
 const pad=n=>String(n).padStart(2,'0')
 function tick(){
  const t=Math.ceil((Date.parse('2027-01-01T00:00:00+01:00')-Date.now())/1000)
  $('#clock').textContent=t>0?[Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(pad).join(':'):'2027'
  $('#until').textContent=t>0?'TIL MIDNATT':'GODT NYTT ÅR!'
- if(end){
-  left=Math.max(0,Math.ceil((end-Date.now())/1000))
-  if(!left){end=0;phase++;render()}
-  else $('#time').textContent=left
- }
 }
 tick();setInterval(tick,150)
 function fullscreen(){
@@ -30,7 +25,7 @@ function control(el,label,fn){
 }
 control($('#full'),'Fullskjerm',fullscreen)
 const cards=[...document.querySelectorAll('#goldmenu>g')]
-cards.forEach((el,i)=>control(el,games[i],()=>{game=i;start(0)}))
+cards.forEach((el,i)=>control(el,games[i],()=>{game=i;intro()}))
 function fit(){
  const narrow=matchMedia('(max-aspect-ratio:1/1)').matches
  $('.scene svg').setAttribute('viewBox',narrow?'0 0 1440 1710':'0 0 1440 810')
@@ -52,63 +47,108 @@ async function unlock(id){
  const url=URL.createObjectURL(new Blob([image],{type:'image/png'}))
  cache.set(id,url);return url
 }
-const photo=id=>'<span data-photo="'+id+'">Henter bilde …</span>'
-function loadPhotos(){
- panel.querySelectorAll('[data-photo]').forEach(async el=>{
-  try{
-   const id=el.dataset.photo,img=new Image()
-   img.alt='Rundebilde'
-   img.src=id.startsWith('blob:')?id:await unlock(id)
-   await img.decode();el.replaceWith(img)
-  }catch{el.textContent='Bildet kunne ikke åpnes. Bruk hele festlenken og prøv igjen.'}
- })
-}
 const btn=(text,action,primary=false)=>`<button data-do="${action}" class="${primary?'primary':''}">${text}</button>`
 const actions=(...items)=>'<div class="actions">'+items.join('')+'</div>'
-function start(n){round=n;phase=0;end=left=0;render();scrollTo(0,0)}
-function home(){
+function icon(action,label,path){
+ return `<button class="icon" data-do="${action}" title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`
+}
+const nav='<nav>'+icon('home','Alle leker','M20 12H4m7-7-7 7 7 7')+icon('full','Fullskjerm','M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6')+'</nav>'
+const total=()=>game===1?counts.mixes:game===2?counts.products+extras[2].length:extras[3].length
+function stopGame(){
+ clearInterval(timer)
  stopReveal()
- end=0;game=-1;panel.hidden=true;panel.innerHTML=''
+}
+function show(layout,html){
+ stopGame()
+ document.body.classList.add('playing')
+ $('.scene').inert=true
+ panel.hidden=false
+ panel.className=layout
+ panel.innerHTML=nav+html
+ scrollTo(0,0)
+}
+function home(){
+ stopGame()
+ game=-1;panel.hidden=true;panel.innerHTML='';panel.className=''
  document.body.classList.remove('playing');$('.scene').inert=false
 }
-const total=()=>game===1?counts.mixes:game===2?counts.products+extras[2].length:extras[3].length
+function intro(){
+ const upload=game>=2?`<details ${total()?'':'open'}><summary>Legg til bilder</summary>
+ <p>Velg ett eller flere bilder. De blir bare i denne fanen til du laster siden på nytt.</p>
+ <input aria-label="Velg bilder" type="file" accept="image/*" multiple></details>
+ <small>${total()} ${total()===1?'bilde klart':'bilder klare'}</small>`:''
+ show('intro',`<small>✦　 MIDNATT 2027　 ✦</small><h1>${games[game]}</h1>
+ <article><small>SPILLEREGLER</small><p>${rules[game]}</p>${upload}
+ ${actions(game===3&&!total()?'<button disabled>Start</button>':btn('Start','start',true))}</article>`)
+}
 function paging(){
- return actions(round?btn('← Forrige','prev'):'',round+1<total()?btn('Neste →','next'):btn('Til menyen','home'))
+ return (round||round+1<total())?actions(round?btn('← Forrige','prev'):'',round+1<total()?btn('Neste →','next'):''):''
 }
-function content(){
- if(game===0)return '<h3>Lapp '+(round+1)+'</h3><p>'+['Les lappen høyt. Klar til å peke?','Pek nå!','Den som skrev lappen, rekker opp hånden.'][phase]+'</p>'+actions(btn(['Alle klare','Avslør forfatteren','Neste lapp'][phase],phase===2?'next':'advance',true))
- if(game===1)return revealMarkup(round)
- const upload='<details '+(!total()?'open':'')+'><summary>Legg til bilder</summary><p>Velg ett eller flere bilder. De brukes bare i denne fanen frem til du laster siden på nytt.</p><input type="file" accept="image/*" multiple></details>'
- if(!total())return upload
- const image=game===2&&round<counts.products?'p'+round:extras[game][round-(game===2?counts.products:0)]
- let body='<div class="stage"><div>'+photo(image)+'</div><div><p>Runde '+(round+1)+' av '+total()+'</p>'
- if(game===2){
- body+=phase===2?'<h3>Hvem får mest applaus?</h3>':
- '<p>Selger '+(phase+1)+' · Avslutt med et slagord!</p><div id="time">'+(left||60)+'</div>'+
- actions(btn(end?'Pause':left?'Fortsett':'Start 60 sekunder','timer',true),btn('Nullstill','reset'),btn(phase?'Til avstemning':'Neste selger','advance'))
- }else{
- body+='<h3>'+(['Fortell hver deres historie','Spørsmål 1 av 3','Spørsmål 2 av 3','Spørsmål 3 av 3','Pek på den dere tror på!','Den som kjenner personen, rekker opp hånden.'][phase])+'</h3>'
- if(phase<5)body+=actions(btn(['Start spørsmål','Neste spørsmål','Neste spørsmål','Stem nå','Avslør svaret'][phase],'advance',true))
+function start(n){
+ round=n;phase=0
+ if(game===0)return note()
+ if(game===1){
+  show('faces',revealMarkup(round))
+  setupReveal(round)
+ }else timedRound()
+}
+function note(){
+ const text=['Les lappen høyt. Klar til å peke?','Pek nå!','Den som skrev lappen, rekker opp hånden.'][phase]
+ show('notes','<h3>Lapp '+(round+1)+'</h3><p>'+text+'</p>'+actions(btn(['Alle klare','Avslør forfatteren','Neste lapp'][phase],phase===2?'next':'advance',true)))
+}
+function picture(n){
+ return game===2&&n<counts.products?'p'+n:extras[game][n-(game===2?counts.products:0)]
+}
+async function timedRound(){
+ const id=picture(round),cue=game===2?'PITCH!':'FORTELL!'
+ show('screen','<div class="slide"></div><div class="cue" role="status"><span>Henter bilde …</span></div>')
+ const slide=$('.slide'),overlay=$('.cue')
+ const img=new Image()
+ img.alt=game===2?'Produkt '+(round+1):'Person '+(round+1)
+ try{
+  img.src=id.startsWith('blob:')?id:await unlock(id)
+  await img.decode()
+ }catch{
+  overlay.innerHTML='<p>Kunne ikke åpne bildet. Kontroller festlenken eller velg et annet bilde.</p>'+actions(btn('Prøv igjen','retry'),btn('Til oppsett','intro'))
+  return
  }
- return body+paging()+'</div></div>'+upload
-}
-function render(){
- stopReveal()
- document.body.classList.add('playing');$('.scene').inert=true;panel.hidden=false
- panel.innerHTML='<nav>'+btn('← Alle leker','home')+'<strong>✦　MIDNATT 2027　✦</strong>'+btn('Fullskjerm','full')+'</nav><h1>'+games[game]+'</h1><details '+(game===0?'open':'')+'><summary>Spilleregler</summary><p>'+rules[game]+'</p></details><article>'+content()+'</article>'
- if(game===1) setupReveal(round)
- else loadPhotos()
+ if(!slide.isConnected)return
+ slide.append(img)
+ const next=round+1<total()?btn('Neste →','next',true):btn('Avslutt','intro',true)
+ const began=performance.now()
+ let last=-1
+ function update(){
+  const elapsed=performance.now()-began
+  const step=Math.floor(elapsed/1000)
+  if(step===last)return
+  last=step
+  if(step<4){
+   overlay.innerHTML='<b>'+(step===3?cue:3-step)+'</b>'
+   return
+  }
+  if(overlay.isConnected){
+   overlay.remove()
+   panel.insertAdjacentHTML('beforeend','<footer><time id="time" role="timer"></time>'+next+'</footer>')
+   if(round+1<total()&&picture(round+1).startsWith('p'))unlock(picture(round+1)).catch(()=>{})
+  }
+  const left=Math.max(0,124-step)
+  $('#time').textContent=pad(Math.floor(left/60))+':'+pad(left%60)
+  $('#time').classList.toggle('low',left<=10)
+  if(!left)clearInterval(timer)
+ }
+ update()
+ timer=setInterval(update,40)
 }
 panel.onchange=e=>{
  if(e.target.type!=='file')return
- const first=total()
  for(const f of e.target.files)if(f.type.startsWith('image/'))extras[game].push(URL.createObjectURL(f))
- if(total()>first)start(first)
+ intro()
 }
 panel.onclick=e=>{
- const action=e.target.dataset.do
- if(!action)return
- switch(action){
+ switch(e.target.closest('button')?.dataset.do){
+ case 'start':return start(0)
+ case 'intro':return intro()
+ case 'retry':return start(round)
  case 'reveal':return playReveal()
  case 'skip':return finishReveal()
  case 'mix':return resetReveal()
@@ -116,9 +156,6 @@ panel.onclick=e=>{
  case 'full':return fullscreen()
  case 'prev':return start(round-1)
  case 'next':return start(round+1)
- case 'advance':phase++;end=left=0;break
- case 'reset':end=left=0;break
- case 'timer':end=end?0:Date.now()+(left||60)*1000;break
+ case 'advance':phase++;return note()
  }
- render()
 }

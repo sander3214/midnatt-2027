@@ -8,13 +8,14 @@ function revealMarkup(index){
   <div class="portrait"></div><div class="portrait"></div>
   <canvas aria-hidden="true"></canvas><div class="message" role="status">Henter miksen …</div>
  </div>
- <div class="actions controls"><button disabled>Vis fasit</button></div>
- ${paging()}</div>`
+ <div class="bar"><div class="actions controls"><button disabled>Vis fasit</button></div>
+ ${paging()}</div></div>`
 }
 function stopReveal(){
  if(!reveal)return
  cancelAnimationFrame(reveal.frame)
  reveal.observer.disconnect()
+ reveal.morphs?.forEach(m=>m?.dispose())
  reveal=null
 }
 async function setupReveal(index){
@@ -27,8 +28,9 @@ async function setupReveal(index){
   const scale=Math.min(devicePixelRatio,2,2400/stage.clientWidth)
   canvas.width=Math.round(canvas.clientWidth*scale)
   canvas.height=Math.round(canvas.clientHeight*scale)
-  r.size=r.faces[0].offsetWidth
-  r.intro=parseFloat(getComputedStyle(r.root).getPropertyValue('--intro'))
+  r.size=Math.floor(Math.min(stage.clientHeight*.95,stage.clientWidth*.446))
+  r.intro=Math.min(stage.clientHeight*.95,stage.clientWidth*.92)/r.size
+  stage.style.setProperty('--size',r.size+'px')
   drawReveal(r,r.t)
  })
  r.observer.observe(stage)
@@ -52,6 +54,10 @@ async function setupReveal(index){
   portraits.forEach((img,i)=>{
    img.className='source';img.alt='Person '+(i+1)
    r.faces[i].append(img)
+  })
+  r.morphs=portraits.map((img,i)=>{
+   try{return makeMorph(r.faces[i],mix,img,index,i)}
+   catch(error){console.warn('Using portrait fallback',error.message);return null}
   })
   resetReveal()
  }catch{
@@ -86,7 +92,7 @@ function playReveal(){
  const startTime=performance.now()
  function animate(now){
   if(reveal!==r)return
-  const t=Math.max(0,(now-startTime)/5100)
+  const t=Math.max(0,(now-startTime)/5250)
   if(t>=1)return finishReveal()
   drawReveal(r,t)
   r.frame=requestAnimationFrame(animate)
@@ -97,32 +103,33 @@ function ease(t,a,b){
  const v=Math.max(0,Math.min(1,(t-a)/(b-a)))
  return v*v*(3-2*v)
 }
-function seam(y){
- return .516-.048*y+.008*Math.sin(y*16)+.003*Math.sin(y*65)+.0015*Math.sin(y*138)
-}
 function drawReveal(r,t){
  r.t=t
  if(!r.size)return
- const pull=ease(t,.47,.79),settle=ease(t,.79,.94)
- const travel=.596*pull-.026*settle
+ const pull=ease(t,.35,.85),settle=ease(t,.85,.98)
+ const travel=.555*pull-.017*settle
  const bloom=Math.sin(Math.PI*pull)
- const scale=r.intro+(1-r.intro)*pull+.055*Math.sin(Math.PI*ease(t,0,.58))-.075*bloom
- const open=ease(t,.475,.805)
- const line=[]
- if(t>0&&open<1){
-  for(let k=0;k<=80;k++){
-   const y=k/80
-   line.push([seam(y),y])
-  }
- }
+ const scale=r.intro+(1-r.intro)*pull+.018*Math.sin(Math.PI*ease(t,0,.5))-.035*bloom
+ const open=ease(t,.365,.845)
  r.faces.forEach((face,i)=>{
   const side=i?1:-1
-  const appearance=ease(t,i ? .185 : .07,i ? .51 : .42)
+  const appearance=ease(t,i ? .12 : .025,i ? .63 : .54)
+  const shape=.16*ease(t,.02,.38)+.84*ease(t,.36,.84)
+  r.morphs?.[i]?.draw(appearance,shape,side*bloom*.35)
   face.style.visibility=i&&t===0?'hidden':'visible'
-  face.style.transform='translateX('+side*travel*100+'%) rotateY('+(-side*19*bloom)+'deg) rotateZ('+(side*3.5*bloom)+'deg) scale('+scale+')'
-  if(line.length){
-   const edge=i?'100%':'0%'
-   const points=line.map(([x,y])=>((x+(1-i-x)*open)*100)+'% '+(y*100)+'%')
+  face.style.transform='translateX('+side*travel*100+'%) rotateY('+(-side*12*bloom)+'deg) rotateZ('+(side*1.4*bloom)+'deg) scale('+scale+')'
+  // Keep one continuous contour while the inner cheeks and ears emerge.
+  const feather=.145*(1-ease(t,.315,.48))
+  face.style.maskImage=i&&feather?'linear-gradient(94deg, transparent '+(50-feather*100)+'%, black '+(50+feather*100)+'%)':'none'
+  if(t>0&&open<1){
+   const edge=i?'100%':'0%',points=[]
+   for(let k=0;k<=64;k++){
+    const y=k/64
+    const curve=(.50-y)*.034+.009*Math.sin(y*12)
+    const bow=.09*bloom*Math.sin(Math.PI*y)
+    const x=(.5+curve)*(1-open)+(1-i)*open-side*(bow+.003+feather*1.3)
+    points.push((100*x)+'% '+(y*100)+'%')
+   }
    face.style.clipPath='polygon('+edge+' 0,'+points.join(',')+','+edge+' 100%)'
   }else face.style.clipPath='none'
   const img=face.querySelector('.source')
@@ -141,44 +148,33 @@ function drawReveal(r,t){
  const unit=r.size*w/r.canvas.clientWidth
  c.setTransform(unit,0,0,unit,w/2,h/2)
  c.globalCompositeOperation='lighter'
- // A hot filament grows from the centre and releases the two prints.
- const length=ease(t,.035,.38),light=1-ease(t,.475,.65)
- if(light>0){
-  c.save();c.scale(scale,scale)
-  c.beginPath()
-  for(let k=0;k<=100;k++){
-   const y=.5+(k/100-.5)*length
-   c.lineTo(seam(y)-.5,y-.5)
-  }
-  for(const [width,color,alpha] of [[.06,'#ff9427',.12],[.02,'#ffb446',.28],[.005,'#fff4c2',.95]]){
-   c.lineWidth=width;c.strokeStyle=color;c.globalAlpha=alpha*light*ease(t,.03,.15);c.stroke()
-  }
+ // A restrained rim of light follows the moving silhouettes.
+ const shine=Math.sin(Math.PI*ease(t,.28,.72))
+ if(shine>0){
   for(const sign of [-1,1]){
-   const y=.5+sign*length*.5
-   glint(c,seam(y)-.5,y-.5,.105,Math.sin(length*Math.PI))
+   const x=sign*travel+scale*(.5-open*.5-.5)*sign
+   const y=sign*(ease(t,.28,.72)-.5)*scale
+   glint(c,x,y,.084,shine*.86)
   }
-  c.restore()
  }
- const flash=Math.sin(Math.PI*ease(t,.43,.624))
- if(flash>0)glint(c,0,0,.49,flash)
  // Seeded ballistic paths keep sparks stable at any frame rate.
- for(let j=1;j<=300&&t<1;j++){
+ for(let j=1;j<=130&&t<1;j++){
   const f=(j*.618034)%1
   const age=(t-.445-.14*f)/(.21+.19*((j*.317)%1))
   if(age<=0||age>=1)continue
-  const velocity=.18+((j*.4127)%1)*1.08
+  const velocity=.12+((j*.4127)%1)*1.08
   const angle=j*2.39996
   const x=Math.cos(angle)*velocity*age
   const y=(f-.5)*.77+Math.sin(angle)*velocity*age*.69+.26*age*age
   const alpha=Math.sin(Math.PI*Math.sqrt(age))
   c.globalAlpha=alpha;c.fillStyle=j%3?'#ffb446':'#fff6d1'
-  const radius=.002+.006*((j*.791)%1)
+  const radius=.001+.003*((j*.791)%1)
   c.fillRect(x,y,radius,radius*1.45)
-  if(j%13===0)glint(c,x,y,.038,alpha)
+  if(j%13===0)glint(c,x,y,.022,alpha)
  }
  c.globalAlpha=1
  const star=ease(t,.68,.82)
- if(star)glint(c,0,0,.062+.08*Math.sin(Math.PI*star),star)
+ if(star)glint(c,0,0,.035+.042*Math.sin(Math.PI*star),star)
 }
 function glint(c,x,y,radius,opacity){
  c.save();c.globalAlpha=opacity;c.translate(x,y);c.scale(radius,radius)

@@ -1,7 +1,7 @@
 const panel=$('#play')
 const rules=[
 'Alle skriver 2–3 lapper om noe pinlig eller overraskende som skjedde i 2026. Bland lappene, les én høyt og pek samtidig. De som peker feil, drikker. Blir du avslørt av over halvparten, drikker du også.',
-'Skriv ned to navn hver. Også de som er mikset, får gjette. Ett riktig navn gir 1 poeng, begge gir 2. Den som har færrest poeng etter runden, drikker.',
+'Skriv ned to navn hver og før poengene på papir. Også de som er mikset, får gjette. Ett riktig navn gir 1 poeng, begge gir 2. Den som har færrest poeng etter runden, drikker.',
 'To deltakere får 60 sekunder hver. Finn på navn og pris, selg produktet og avslutt med et slagord. Publikum kårer vinneren med applaus. Taperen drikker.',
 'Velg personen som sendte bildet og én bløffer. Begge forteller hvordan de kjenner personen på bildet. Publikum får tre spørsmål og peker så samtidig. Lurer bløfferen flertallet, deler bløfferen ut 3 slurker. Ellers drikker bløfferen.'
 ]
@@ -67,6 +67,7 @@ const btn=(text,action,primary=false)=>`<button data-do="${action}" class="${pri
 const actions=(...items)=>'<div class="actions">'+items.join('')+'</div>'
 function start(n){round=n;phase=0;end=left=0;render();scrollTo(0,0)}
 function home(){
+ stopReveal()
  end=0;game=-1;panel.hidden=true;panel.innerHTML=''
  document.body.classList.remove('playing');$('.scene').inert=false
 }
@@ -74,30 +75,9 @@ const total=()=>game===1?counts.mixes:game===2?counts.products+extras[2].length:
 function paging(){
  return actions(round?btn('← Forrige','prev'):'',round+1<total()?btn('Neste →','next'):btn('Til menyen','home'))
 }
-let scores=JSON.parse(sessionStorage.getItem('midnatt-scores')||'[]')
-function scoreBoard(){
- return '<details open><summary>Poengtavle</summary><div id="scores"></div><form><input required maxlength="25" placeholder="Navn" aria-label="Navn"> <button>Legg til</button></form></details>'
-}
-function updateScores(){
- sessionStorage.setItem('midnatt-scores',JSON.stringify(scores))
- $('#scores').replaceChildren(...scores.map((s,i)=>{
-  const row=document.createElement('div');row.className='row'
-  row.innerHTML='<span></span>'+[0,1,2].map(n=>btn(n+' p','score-'+i+'-'+n,s.points[round]===n)).join('')+btn('Fjern','remove-'+i)
-  row.firstChild.textContent=s.name+' · '+s.points.reduce((a,b)=>a+b,0)+' p'
-  return row
- }))
-}
-panel.onsubmit=e=>{
- e.preventDefault();const name=$('form input').value.trim()
- if(name){scores.push({name,points:[]});updateScores();e.target.reset()}
-}
 function content(){
  if(game===0)return '<h3>Lapp '+(round+1)+'</h3><p>'+['Les lappen høyt. Klar til å peke?','Pek nå!','Den som skrev lappen, rekker opp hånden.'][phase]+'</p>'+actions(btn(['Alle klare','Avslør forfatteren','Neste lapp'][phase],phase===2?'next':'advance',true))
- if(game===1){
- const id='m'+round
- return '<h3>Miks '+(round+1)+'</h3>'+(phase?'<div class="pair">'+photo(id+'a0')+' '+photo(id+'a1')+'</div>':photo(id))+
- actions(btn(phase?'Vis miksen':'Vis fasit','toggle',true))+paging()+(phase?scoreBoard():'')
- }
+ if(game===1)return revealMarkup(round)
  const upload='<details '+(!total()?'open':'')+'><summary>Legg til bilder</summary><p>Velg ett eller flere bilder. De brukes bare i denne fanen frem til du laster siden på nytt.</p><input type="file" accept="image/*" multiple></details>'
  if(!total())return upload
  const image=game===2&&round<counts.products?'p'+round:extras[game][round-(game===2?counts.products:0)]
@@ -113,9 +93,11 @@ function content(){
  return body+paging()+'</div></div>'+upload
 }
 function render(){
+ stopReveal()
  document.body.classList.add('playing');$('.scene').inert=true;panel.hidden=false
  panel.innerHTML='<nav>'+btn('← Alle leker','home')+'<strong>✦　MIDNATT 2027　✦</strong>'+btn('Fullskjerm','full')+'</nav><h1>'+games[game]+'</h1><details '+(game===0?'open':'')+'><summary>Spilleregler</summary><p>'+rules[game]+'</p></details><article>'+content()+'</article>'
- loadPhotos();if($('#scores'))updateScores()
+ if(game===1) setupReveal(round)
+ else loadPhotos()
 }
 panel.onchange=e=>{
  if(e.target.type!=='file')return
@@ -126,15 +108,14 @@ panel.onchange=e=>{
 panel.onclick=e=>{
  const action=e.target.dataset.do
  if(!action)return
- const [op,i,n]=action.split('-')
- switch(op){
- case 'score':scores[i].points[round]=+n;return updateScores()
- case 'remove':if(confirm('Fjerne denne spilleren og poengene?'))scores.splice(i,1);return updateScores()
+ switch(action){
+ case 'reveal':return playReveal()
+ case 'skip':return finishReveal()
+ case 'mix':return resetReveal()
  case 'home':return home()
  case 'full':return fullscreen()
  case 'prev':return start(round-1)
  case 'next':return start(round+1)
- case 'toggle':phase=1-phase;break
  case 'advance':phase++;end=left=0;break
  case 'reset':end=left=0;break
  case 'timer':end=end?0:Date.now()+(left||60)*1000;break

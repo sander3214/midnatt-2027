@@ -8,7 +8,7 @@ main{padding:0;max-width:none;min-height:100dvh;display:grid;place-items:center}
 body.playing .scene{position:fixed;inset:0;width:100%;height:100%;opacity:.3;z-index:-1}
 .playing .scene svg{display:none}
 #play{width:min(95%,1200px);text-align:center;padding:20px 0}
-nav,.actions,.row{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+nav,.actions{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
 nav{justify-content:space-between;margin-bottom:24px}
 button,label,input,summary{font:inherit}
 button,label,input{color:inherit;border:1px solid var(--edge);padding:.6em 1.1em;border-radius:12px;background:#111d33;max-width:100%}
@@ -23,10 +23,7 @@ article,details{border:1px solid #887556;border-radius:20px;background:#0e172bee
 details{padding:14px;max-width:880px}
 .actions{margin-top:20px}
 img{max-width:100%;max-height:42dvh;object-fit:contain;border-radius:16px}
-.pair img{width:min(43%,38dvh);aspect-ratio:1;object-fit:cover}
 #time{font-size:clamp(50px,9vw,135px);font-variant-numeric:tabular-nums;line-height:1.1}
-.row{margin:10px auto;overflow-wrap:anywhere}.row span{min-width:9em}
-.row button{padding:.3em .7em}
 @media(max-aspect-ratio:1/1){
 body:not(.playing) .scene{width:100%;aspect-ratio:auto;height:auto}
 .scene svg{position:relative;display:block}
@@ -47,3 +44,45 @@ nav{font-size:15px}nav strong{display:none}
  .stage p{font-size:1.45vw}
 }
 @media(max-width:600px){h1{font-size:9vw}}
+
+/* The portraits share one central stage until the gold seam opens. */
+#play:has(.reveal){width:100%;padding:1.5dvh 0;overflow:hidden}
+#play:has(.reveal) nav{padding:0 3vw;margin:0}
+#play:has(.reveal) details{width:90%;padding:.55em;margin:1.4dvh auto}
+#play:has(.reveal) article{border:0;background:none;margin:0;padding:0}
+#play:has(.reveal) h1{margin:0;font-size:clamp(30px,5dvh,68px)}
+.reveal{position:relative;isolation:isolate;--size:min(50dvh,42vw);--intro:1}
+.reveal h3{font:800 clamp(14px,2.2dvh,26px) DM,sans-serif;letter-spacing:.22em;text-transform:uppercase;margin:0 0 1dvh}
+.reveal h3:before,.reveal h3:after{content:"";display:inline-block;width:4em;height:1px;vertical-align:middle;background:linear-gradient(90deg,transparent,#dfb273);margin:0 1em}
+.reveal h3:after{transform:rotate(180deg)}
+.theatre{height:calc(var(--size) * 1.08 * var(--intro));display:grid;place-items:center;position:relative;perspective:calc(4 * var(--size));background:radial-gradient(ellipse closest-side,#2e2844aa,transparent)}
+.theatre>*{grid-area:1/1}
+.portrait{width:var(--size);aspect-ratio:1;position:relative;border-radius:5%;overflow:hidden;background:#10192b;outline:1px solid #e9cb91;box-shadow:0 12px 42px #020714b3}
+.portrait:after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px #ffe7a995,inset 0 0 28px #0004;pointer-events:none}
+.portrait img{display:block;width:100%;height:100%;max-height:none;object-fit:cover;border-radius:0;position:absolute;inset:0}
+.portrait .source{opacity:0}
+.theatre canvas{pointer-events:none;position:absolute;inset:-20% 0;width:100%;height:140%;z-index:4}
+.reveal .actions{margin:2dvh auto 0;padding:0 10px}
+.reveal button{min-width:9em}
+.reveal .actions+.actions{margin-top:1dvh}
+.reveal .actions+.actions button{padding:.3em .7em;background:transparent;border:none;color:var(--gold);min-width:0}
+.reveal [disabled]{opacity:.65;cursor:wait}
+.reveal .message{position:absolute;z-index:5;background:#10192b;max-width:80%;border-radius:10px;padding:.8em}
+.reveal .message:empty{display:none}
+.reveal[data-state=running] .portrait{will-change:transform,clip-path}
+.reveal[data-state=running] .portrait img{will-change:opacity,transform}
+.reveal[data-state=running] .actions+.actions{visibility:hidden}
+.reveal[data-state=done] .portrait{box-shadow:0 0 0 4px #0b1121,0 0 0 5px #c8a46b,0 0 40px #ffc46e2b}
+@media(max-aspect-ratio:1/1){
+ .reveal{--size:min(42vw,29dvh);--intro:1.83}
+ .reveal button{min-width:0;font-size:16px}
+ #play:has(.reveal) h1{margin-top:2dvh}
+}
+@media(max-height:580px) and (orientation:landscape){
+ #play:has(.reveal){font-size:14px}
+ #play:has(.reveal) h1{display:none}
+ #play:has(.reveal) details{margin:0 auto;padding:0;border:0;background:none}
+ .reveal{--size:46dvh}
+ .reveal button{padding:.35em .65em}
+}
+.portrait img{pointer-events:none;user-select:none}

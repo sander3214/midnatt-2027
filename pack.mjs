@@ -7,6 +7,7 @@ const dir=process.env.HOME+'/.t3/userdata/attachments/'
 const source=id=>dir+fs.readdirSync(dir).find(n=>n.endsWith('.png')&&n.includes('-'+id+'-'))
 const {mixes,products}=JSON.parse(fs.readFileSync('private/assets.json'))
 function encrypt(path,name){
+ if(fs.existsSync("docs/"+name+".bin") && !process.argv.includes("--replace"))return
  const nonce=randomBytes(12), cipher=createCipheriv('aes-256-gcm',key,nonce)
  const bytes=Buffer.concat([nonce,cipher.update(fs.readFileSync(path)),cipher.final(),cipher.getAuthTag()])
  fs.writeFileSync('docs/'+name+'.bin',bytes)

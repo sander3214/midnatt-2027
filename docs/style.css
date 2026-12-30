@@ -32,3 +32,18 @@ body:not(.playing) .scene{width:100%;aspect-ratio:auto;height:auto}
 .scene svg{position:relative;display:block}
 nav{font-size:15px}nav strong{display:none}
 }
+@media(min-width:850px){
+ #play{width:94%;max-width:1750px;padding:1.5vh 0}
+ nav{margin:0}
+ h1{font-size:min(4vw,6vh);margin:0}
+ article,details{padding:1.4vh;margin:1.4vh auto}
+ .stage{display:grid;grid-template-columns:62% 38%;align-items:center}
+ .stage img{width:100%;max-height:55vh;display:block}
+ .stage>div+div{padding:0 1vw}
+ .stage button{font-size:min(1.4vw,2.3vh)}
+ .stage h3{font-size:3vw}
+ .actions{margin-top:1.5vh}
+ .stage .actions{gap:.6em}
+ .stage p{font-size:1.45vw}
+}
+@media(max-width:600px){h1{font-size:9vw}}

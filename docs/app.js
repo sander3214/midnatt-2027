@@ -5,7 +5,7 @@ const rules=[
 'To deltakere får 60 sekunder hver. Finn på navn og pris, selg produktet og avslutt med et slagord. Publikum kårer vinneren med applaus. Taperen drikker.',
 'Velg personen som sendte bildet og én bløffer. Begge forteller hvordan de kjenner personen på bildet. Publikum får tre spørsmål og peker så samtidig. Lurer bløfferen flertallet, deler bløfferen ut 3 slurker. Ellers drikker bløfferen.'
 ]
-let game=-1,round=0,phase=0,end=0,left=0,counts={mixes:1,products:3}
+let game=-1,round=0,phase=0,end=0,left=0,counts={mixes:1,products:6}
 const extras=[[],[],[],[]],cache=new Map()
 const pad=n=>String(n).padStart(2,'0')
 function tick(){
@@ -101,7 +101,7 @@ function content(){
  const upload='<details '+(!total()?'open':'')+'><summary>Legg til bilder</summary><p>Velg ett eller flere bilder. De brukes bare i denne fanen frem til du laster siden på nytt.</p><input type="file" accept="image/*" multiple></details>'
  if(!total())return upload
  const image=game===2&&round<counts.products?'p'+round:extras[game][round-(game===2?counts.products:0)]
- let body='<p>Runde '+(round+1)+' av '+total()+'</p>'+photo(image)
+ let body='<div class="stage"><div>'+photo(image)+'</div><div><p>Runde '+(round+1)+' av '+total()+'</p>'
  if(game===2){
  body+=phase===2?'<h3>Hvem får mest applaus?</h3>':
  '<p>Selger '+(phase+1)+' · Avslutt med et slagord!</p><div id="time">'+(left||60)+'</div>'+
@@ -110,7 +110,7 @@ function content(){
  body+='<h3>'+(['Fortell hver deres historie','Spørsmål 1 av 3','Spørsmål 2 av 3','Spørsmål 3 av 3','Pek på den dere tror på!','Den som kjenner personen, rekker opp hånden.'][phase])+'</h3>'
  if(phase<5)body+=actions(btn(['Start spørsmål','Neste spørsmål','Neste spørsmål','Stem nå','Avslør svaret'][phase],'advance',true))
  }
- return body+paging()+upload
+ return body+paging()+'</div></div>'+upload
 }
 function render(){
  document.body.classList.add('playing');$('.scene').inert=true;panel.hidden=false

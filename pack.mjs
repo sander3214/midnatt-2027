@@ -28,6 +28,9 @@ bonus.forEach(([id,name],j)=>{
  encrypt(Buffer.from(JSON.stringify(name).padEnd(128)),'m'+i+'name')
 })
 products.forEach((id,i)=>encrypt(source(id),'p'+i))
+const guests=JSON.parse(fs.readFileSync('private/guests.json'))
+if(new Set(guests).size!==guests.length||guests.length<2||people.some(([,name])=>!guests.includes(name)))throw Error('Check guest list')
+encrypt(Buffer.from(JSON.stringify(guests)),'guests')
 people.forEach(([id,answer],i)=>{
  encrypt(source(id),'g'+i)
  encrypt(Buffer.from(JSON.stringify(answer).padEnd(128)),'g'+i+'a')

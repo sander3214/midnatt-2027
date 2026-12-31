@@ -3,7 +3,7 @@ const rules=[
 'Alle skriver 2–3 lapper om noe pinlig eller overraskende som skjedde i 2026. Bland lappene, les én høyt og pek samtidig. De som peker feil, drikker. Blir du avslørt av over halvparten, drikker du også.',
 'Skriv ned to navn hver og før poengene på papir. Også de som er mikset, får gjette. Ett riktig navn gir 1 poeng, begge gir 2. Den som har færrest poeng etter runden, drikker.',
 'To deltakere deler to minutter per produkt. Finn på navn og pris, selg produktet og avslutt med et slagord. Publikum kårer vinneren med applaus. Taperen drikker.',
-'Velg personen som sendte bildet og én bløffer. Dere har to minutter til å fortelle hvordan dere kjenner personen på bildet. Publikum får tre spørsmål og peker så samtidig. Lurer bløfferen flertallet, deler bløfferen ut 3 slurker. Ellers drikker bløfferen.'
+'To navn vises før hver runde. Én kjenner personen på bildet, den andre bløffer. Dere har to minutter til å fortelle hvordan dere kjenner personen på bildet. Publikum får tre spørsmål og peker så samtidig. Lurer bløfferen flertallet, deler bløfferen ut 3 slurker. Ellers drikker bløfferen.'
 ]
 let game=-1,round=0,phase=0,timer=0,counts={mixes:11,bonus:5,products:6,people:5}
 const extras=[[],[],[],[]],cache=new Map()
@@ -75,20 +75,40 @@ function home(){
  game=-1;panel.hidden=true;panel.innerHTML='';panel.className=''
  document.body.classList.remove('playing');$('.scene').inert=false
 }
+const localOwners=new Map()
+let guests
+async function readPrivate(id){
+ return JSON.parse(new TextDecoder().decode(await decryptAsset(id)))
+}
+async function loadGuests(){
+ return guests??=await readPrivate('guests')
+}
+async function setupOwner(select){
+ try{
+  const names=await loadGuests()
+  if(!select.isConnected)return
+  for(const name of names)select.add(new Option(name,name))
+ }catch{
+  select.options[0].textContent='Åpne hele festlenken for å hente navn'
+ }
+}
 function intro(){
  const upload=game>=2?`<details ${total()?'':'open'}><summary>Legg til bilder</summary>
  <p>Velg ett eller flere bilder. De blir bare i denne fanen til du laster siden på nytt.</p>
- <input aria-label="Velg bilder" type="file" accept="image/*" multiple></details>
+ ${game===3?'<p>Velg hvem som kjenner personen før du legger til bilder fra samme gjest.</p><select aria-label="Hvem kjenner personen?"><option value="">Velg gjest</option></select>':''}
+ <input aria-label="Velg bilder" ${game===3?'disabled':''} type="file"  accept="image/*" multiple></details>
  <small>${total()} ${total()===1?'bilde klart':'bilder klare'}</small>`:''
  show('intro',`<small>✦　 MIDNATT 2027　 ✦</small><h1>${games[game]}</h1>
  <article><small>SPILLEREGLER</small><p>${rules[game]}</p>${upload}
  ${actions(game===3&&!total()?'<button disabled>Start</button>':btn('Start','start',true),game===1&&counts.bonus?btn('Start kjendismiks','bonus'):'')}</article>`)
+ if(game===3)setupOwner(panel.querySelector('select'))
 }
 function paging(){
  return (round||round+1<total())?actions(round?btn('← Forrige','prev'):'',round+1<total()?btn('Neste →','next'):''):''
 }
 function start(n){
  round=n;phase=0
+ if(game===3)return callPlayers()
  if(game===0)return note()
  if(game===1){
   show('faces',revealMarkup(round))
@@ -102,6 +122,32 @@ function note(){
 function picture(n){
  const included=game===2?counts.products:counts.people
  return n<included?(game===2?'p':'g')+n:extras[game][n-included]
+}
+function ownerOf(id){
+ return localOwners.get(id)??readPrivate(id+'a')
+}
+function drawPair(names,owner){
+ const others=names.filter(name=>name!==owner)
+ if(!others.length||!names.includes(owner))throw Error('Missing guest')
+ const other=others[Math.floor(Math.random()*others.length)]
+ return Math.random()<.5?[owner,other]:[other,owner]
+}
+async function callPlayers(){
+ const id=picture(round)
+ show('lineup','<section aria-live="polite">Trekker deltakere …</section>')
+ const stage=panel.querySelector('section')
+ try{
+  const [names,owner]=await Promise.all([loadGuests(),ownerOf(id)])
+  if(!stage.isConnected)return
+  const pair=drawPair(names,owner)
+  stage.innerHTML=`<small>RUNDE ${round+1} AV ${total()}</small>
+   <p>Kom frem!</p><h1><span></span><i> &amp; </i><span></span></h1>
+   ${actions(btn('Begge er klare','ready',true))}`
+  stage.querySelectorAll('span').forEach((el,i)=>el.textContent=pair[i])
+  if(!id.startsWith('blob:'))unlock(id).catch(()=>{})
+ }catch{
+  stage.innerHTML='<p>Kunne ikke hente deltakerne. Sjekk at du bruker hele festlenken.</p>'+actions(btn('Prøv igjen','retry'))
+ }
 }
 async function timedRound(){
  const id=picture(round),cue=game===2?'PITCH!':'FORTELL!'
@@ -119,7 +165,7 @@ async function timedRound(){
  if(!slide.isConnected)return
  slide.append(img)
  const next=round+1<total()?btn('Neste →','next',true):btn('Avslutt','intro',true)
- const answer=id.startsWith('g')?btn('Vis fasit','answer'):''
+ const answer=game===3?btn('Vis fasit','answer'):''
  const began=performance.now()
  let last=-1
  function update(){
@@ -148,12 +194,12 @@ async function showAnswer(button){
  const slide=$('.slide')
  button.disabled=true
  try{
-  const bytes=await decryptAsset(picture(round)+'a')
+  const owner=await ownerOf(picture(round))
   if(!slide.isConnected)return
   const label=document.createElement('strong')
   label.className='answer'
   label.setAttribute('role','status')
-  label.textContent=JSON.parse(new TextDecoder().decode(bytes))+' kjenner personen!'
+  label.textContent=owner+' kjenner personen!'
   slide.append(label)
   clearInterval(timer)
   button.remove()
@@ -163,12 +209,21 @@ async function showAnswer(button){
  }
 }
 panel.onchange=e=>{
+ if(e.target.matches('select')){
+  panel.querySelector('input[type=file]').disabled=!e.target.value
+  return
+ }
  if(e.target.type!=='file')return
- for(const f of e.target.files)if(f.type.startsWith('image/'))extras[game].push(URL.createObjectURL(f))
+ for(const f of e.target.files)if(f.type.startsWith('image/')){
+  const url=URL.createObjectURL(f)
+  if(game===3)localOwners.set(url,panel.querySelector('select').value)
+  extras[game].push(url)
+ }
  intro()
 }
 panel.onclick=e=>{
  switch(e.target.closest('button')?.dataset.do){
+ case 'ready':return timedRound()
  case 'answer':return showAnswer(e.target.closest('button'))
  case 'bonus':return start(counts.mixes)
  case 'start':return start(0)

@@ -5,7 +5,7 @@ const rules=[
 'To deltakere deler to minutter per produkt. Finn på navn og pris, selg produktet og avslutt med et slagord. Publikum kårer vinneren med applaus. Taperen drikker.',
 'Velg personen som sendte bildet og én bløffer. Dere har to minutter til å fortelle hvordan dere kjenner personen på bildet. Publikum får tre spørsmål og peker så samtidig. Lurer bløfferen flertallet, deler bløfferen ut 3 slurker. Ellers drikker bløfferen.'
 ]
-let game=-1,round=0,phase=0,timer=0,counts={mixes:1,products:6,people:5}
+let game=-1,round=0,phase=0,timer=0,counts={mixes:11,bonus:5,products:6,people:5}
 const extras=[[],[],[],[]],cache=new Map()
 const pad=n=>String(n).padStart(2,'0')
 function tick(){
@@ -56,7 +56,7 @@ function icon(action,label,path){
  return `<button class="icon" data-do="${action}" title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`
 }
 const nav='<nav>'+icon('home','Alle leker','M20 12H4m7-7-7 7 7 7')+icon('full','Fullskjerm','M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6')+'</nav>'
-const total=()=>game===1?counts.mixes:game===2?counts.products+extras[2].length:counts.people+extras[3].length
+const total=()=>game===1?counts.mixes+counts.bonus:game===2?counts.products+extras[2].length:counts.people+extras[3].length
 function stopGame(){
  clearInterval(timer)
  stopReveal()
@@ -82,7 +82,7 @@ function intro(){
  <small>${total()} ${total()===1?'bilde klart':'bilder klare'}</small>`:''
  show('intro',`<small>✦　 MIDNATT 2027　 ✦</small><h1>${games[game]}</h1>
  <article><small>SPILLEREGLER</small><p>${rules[game]}</p>${upload}
- ${actions(game===3&&!total()?'<button disabled>Start</button>':btn('Start','start',true))}</article>`)
+ ${actions(game===3&&!total()?'<button disabled>Start</button>':btn('Start','start',true),game===1&&counts.bonus?btn('Start kjendismiks','bonus'):'')}</article>`)
 }
 function paging(){
  return (round||round+1<total())?actions(round?btn('← Forrige','prev'):'',round+1<total()?btn('Neste →','next'):''):''
@@ -170,6 +170,7 @@ panel.onchange=e=>{
 panel.onclick=e=>{
  switch(e.target.closest('button')?.dataset.do){
  case 'answer':return showAnswer(e.target.closest('button'))
+ case 'bonus':return start(counts.mixes)
  case 'start':return start(0)
  case 'intro':return intro()
  case 'retry':return start(round)

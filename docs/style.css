@@ -76,3 +76,8 @@ footer button,.faces button:not(.icon){padding:.45em 1.25em;font-size:clamp(16px
 .slide{position:relative}
 .answer{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;padding:.35em .8em;border:1px solid var(--gold);background:#070e20f5;color:var(--gold);font:500 clamp(24px,4vw,78px) Bod,serif;border-radius:.35em}
 @media(max-width:540px){footer{gap:12px}footer button{padding:.5em .8em}}
+.theatre:has(.celebrity){display:flex;align-items:center;justify-content:center;gap:4vw}
+.guest{width:min(42vw,68dvh);aspect-ratio:1;object-fit:cover;border:2px solid var(--gold);border-radius:5%}
+.celebrity{width:42vw;font:500 clamp(24px,4.8vw,100px)/1.15 Bod,serif;color:var(--gold)}
+.celebrity:before{content:"✦";display:block;font-size:.58em;margin-bottom:.55em}
+@media(max-aspect-ratio:1/1){.theatre:has(.celebrity){flex-direction:column}.guest{width:min(80vw,48dvh)}.celebrity{width:92vw}}

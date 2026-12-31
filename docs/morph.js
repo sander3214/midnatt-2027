@@ -18,7 +18,7 @@ const fits=[[
    [106,269],[171,349],[278,406],[332,308],[333,221],[211,110] ]
 ]]
 
-// Fit a smooth field to the hand-placed correspondences. Coordinates of the
+// Fit a smooth field to the feature correspondences. Coordinates of the
 // reference grid are halfway between the two faces, keeping distortion symmetric.
 function faceGrid(mix,source,marks,side){
  const normalize=(points,img)=>points.map(([x,y])=>[x/img.naturalWidth,(y-(img.naturalHeight-img.naturalWidth)/2)/img.naturalWidth])
@@ -41,7 +41,7 @@ function faceGrid(mix,source,marks,side){
    for(let j=i;j<n+2;j++)matrix[k][j]-=f*matrix[i][j]
   }
  }
- const vertices=[],indices=[],steps=88
+ const vertices=[],indices=[],steps=64
  for(let j=0;j<=steps;j++)for(let i=0;i<=steps;i++){
   const x=i/steps,y=j/steps
   let dx=0,dy=0
@@ -59,10 +59,10 @@ function faceGrid(mix,source,marks,side){
  return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices)}
 }
 
-function makeMorph(face,mix,source,index,side){
- if(!fits[index])return null
+function makeMorph(face,mix,source,marks,side){
+ if(!marks)return null
  const canvas=document.createElement('canvas')
- canvas.width=canvas.height=Math.min(1440,mix.naturalWidth)
+ canvas.width=canvas.height=Math.min(1080,mix.naturalWidth,Math.max(640,Math.ceil(Math.min(innerWidth,innerHeight)*devicePixelRatio)))
  canvas.hidden=true
  const gl=canvas.getContext('webgl',{alpha:false,antialias:false,depth:false})
  if(!gl)return null
@@ -103,7 +103,7 @@ function makeMorph(face,mix,source,index,side){
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  gl.useProgram(program)
- const mesh=faceGrid(mix,source,fits[index],side)
+ const mesh=faceGrid(mix,source,marks,side)
  for(const [target,data] of [[gl.ARRAY_BUFFER,mesh.vertices],[gl.ELEMENT_ARRAY_BUFFER,mesh.indices]]){
   gl.bindBuffer(target,gl.createBuffer())
   gl.bufferData(target,data,gl.STATIC_DRAW)
@@ -130,6 +130,7 @@ function makeMorph(face,mix,source,index,side){
    gl.uniform1f(shape,amount);gl.uniform1f(blend,t);gl.uniform1f(turn,angle)
    gl.drawElements(gl.TRIANGLES,mesh.indices.length,gl.UNSIGNED_SHORT,0)
   },
+  lost(){return gl.isContextLost()},
   dispose(){gl.getExtension('WEBGL_lose_context')?.loseContext()}
  }
 }

@@ -25,7 +25,8 @@ async function setupReveal(index){
  const r=reveal={crops,stage,canvas,ctx:canvas.getContext('2d'),faces:[...stage.querySelectorAll('.portrait')],
   root:$('.reveal'),controls:$('.controls'),message:$('.message'),t:0,frame:0}
  r.observer=new ResizeObserver(()=>{
-  const scale=Math.min(devicePixelRatio,2,2400/stage.clientWidth)
+  r.width=stage.clientWidth
+  const scale=Math.min(devicePixelRatio,1.25,1600/r.width)
   canvas.width=Math.round(canvas.clientWidth*scale)
   canvas.height=Math.round(canvas.clientHeight*scale)
   r.size=Math.floor(Math.min(stage.clientHeight*.95,stage.clientWidth*.446))
@@ -49,14 +50,22 @@ async function setupReveal(index){
   const copy=mix.cloneNode();copy.alt=''
   r.faces[1].append(copy)
   r.message.textContent=''
-  const portraits=await Promise.all([load(id+'a0'),load(id+'a1')])
+  if(index>=counts.mixes){
+   r.bonus=true
+   setControls('ready',btn('Vis fasit','reveal',true))
+   return
+  }
+  const [portraits,marks]=await Promise.all([
+   Promise.all([load(id+'a0'),load(id+'a1')]),
+   index===0?fits[0]:decryptAsset(id+'fit').then(data=>JSON.parse(new TextDecoder().decode(data))).catch(()=>null)
+  ])
   if(reveal!==r)return
   portraits.forEach((img,i)=>{
    img.className='source';img.alt='Person '+(i+1)
    r.faces[i].append(img)
   })
   r.morphs=portraits.map((img,i)=>{
-   try{return makeMorph(r.faces[i],mix,img,index,i)}
+   try{return makeMorph(r.faces[i],mix,img,marks,i)}
    catch(error){console.warn('Using portrait fallback',error.message);return null}
   })
   resetReveal()
@@ -85,19 +94,44 @@ function finishReveal(){
  drawReveal(r,1)
  setControls('done',btn('Vis miksen','mix')+btn('Spill av igjen','reveal',true))
 }
+async function bonusAnswer(r){
+ const id='m'+round
+ r.controls.firstElementChild.disabled=true
+ try{
+  const [src,bytes]=await Promise.all([unlock(id+'a0'),decryptAsset(id+'name')])
+  const guest=new Image()
+  guest.alt='Gjesten i miksen'
+  guest.src=src
+  await guest.decode()
+  if(reveal!==r)return
+  const name=document.createElement('strong')
+  name.className='celebrity'
+  name.textContent=JSON.parse(new TextDecoder().decode(bytes))
+  guest.className='guest'
+  r.stage.replaceChildren(guest,name)
+  r.observer.disconnect()
+  setControls('done',btn('Vis miksen','retry',true))
+ }catch{
+  if(reveal===r)r.controls.innerHTML=btn('Prøv igjen','reveal')
+ }
+}
 function playReveal(){
  const r=reveal
+ if(r.bonus)return bonusAnswer(r)
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return finishReveal()
  setControls('running',btn('Hopp over','skip'))
- const startTime=performance.now()
+ // Drop excess wall time after a missed frame instead of jumping over the split.
+ let previous=performance.now(),elapsed=0
  function animate(now){
   if(reveal!==r)return
-  const t=Math.max(0,(now-startTime)/5250)
+  elapsed+=Math.max(0,Math.min(34,now-previous))
+  previous=now
+  const t=elapsed/5250
   if(t>=1)return finishReveal()
   drawReveal(r,t)
   r.frame=requestAnimationFrame(animate)
  }
- animate(startTime)
+ animate(previous)
 }
 function ease(t,a,b){
  const v=Math.max(0,Math.min(1,(t-a)/(b-a)))
@@ -119,12 +153,12 @@ function drawReveal(r,t){
   face.style.visibility=i&&t===0?'hidden':'visible'
   face.style.transform='translateX('+side*travel*100+'%) rotateY('+(-side*12*bloom)+'deg) rotateZ('+(side*1.4*bloom)+'deg) scale('+scale+')'
   // Keep one continuous contour while the inner cheeks and ears emerge.
-  const feather=.145*(1-ease(t,.315,.48))
+  const feather=.145*(1-ease(t,.30,.56))
   face.style.maskImage=i&&feather?'linear-gradient(94deg, transparent '+(50-feather*100)+'%, black '+(50+feather*100)+'%)':'none'
   if(t>0&&open<1){
    const edge=i?'100%':'0%',points=[]
-   for(let k=0;k<=64;k++){
-    const y=k/64
+   for(let k=0;k<=32;k++){
+    const y=k/32
     const curve=(.50-y)*.034+.009*Math.sin(y*12)
     const bow=.09*bloom*Math.sin(Math.PI*y)
     const x=(.5+curve)*(1-open)+(1-i)*open-side*(bow+.003+feather*1.3)
@@ -134,18 +168,18 @@ function drawReveal(r,t){
   }else face.style.clipPath='none'
   const img=face.querySelector('.source')
   if(img){
-   img.style.opacity=appearance
+   img.style.opacity=r.morphs?.[i]&&!r.morphs[i].lost()?(shape>=1?'1':'0'):appearance
    img.setAttribute('aria-hidden',t<1)
    face.firstChild.setAttribute('aria-hidden',t===1||i===1)
    // Move from an eye-aligned crop to the unmodified square crop.
-   const align=1-open,[x,y,angle,zoom]=r.crops[i]
+   const align=r.morphs?.[i]&&!r.morphs[i].lost()?0:1-open,[x,y,angle,zoom]=r.crops[i]
    img.style.transform='translate('+x*align+'%,'+y*align+'%) rotate('+angle*align+'deg) scale('+(1+zoom*align)+')'
   }
  })
  const c=r.ctx,w=r.canvas.width,h=r.canvas.height
  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h)
  if(t===0)return
- const unit=r.size*w/r.canvas.clientWidth
+ const unit=r.size*w/r.width
  c.setTransform(unit,0,0,unit,w/2,h/2)
  c.globalCompositeOperation='lighter'
  // A restrained rim of light follows the moving silhouettes.

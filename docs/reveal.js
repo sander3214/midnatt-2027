@@ -41,7 +41,7 @@ async function setupReveal(index){
   await img.decode()
   return img
  }
- const id='m'+index
+ const id='m'+(counts.order?.[index]??index)
  try{
   const mix=await load(id)
   if(reveal!==r)return
@@ -95,7 +95,7 @@ function finishReveal(){
  setControls('done',btn('Vis miksen','mix')+btn('Spill av igjen','reveal',true))
 }
 async function bonusAnswer(r){
- const id='m'+round
+ const id='m'+(counts.order?.[round]??round)
  r.controls.firstElementChild.disabled=true
  try{
   const [src,bytes]=await Promise.all([unlock(id+'a0'),decryptAsset(id+'name')])

@@ -5,7 +5,7 @@ const rules=[
 'To deltakere deler to minutter per produkt. Finn på navn og pris, selg produktet og avslutt med et slagord. Publikum kårer vinneren med applaus. Taperen drikker.',
 'To navn vises før hver runde. Én kjenner personen på bildet, den andre bløffer. Dere har to minutter til å fortelle hvordan dere kjenner personen på bildet. Publikum får tre spørsmål og peker så samtidig. Lurer bløfferen flertallet, deler bløfferen ut 3 slurker. Ellers drikker bløfferen.'
 ]
-let game=-1,round=0,phase=0,timer=0,counts={mixes:11,bonus:5,products:6,people:5}
+let game=-1,round=0,phase=0,timer=0,counts={"order":[0,1,2,3,4,5,6,7,8,9,10,16,17,11,12,13,14,15],"mixes":13,"bonus":5,"products":6,"people":5}
 const extras=[[],[],[],[]],cache=new Map()
 const pad=n=>String(n).padStart(2,'0')
 function tick(){
@@ -34,12 +34,12 @@ function fit(){
  'translate('+(224+i*331)+' 494)'))
 }
 fit();addEventListener('resize',fit)
-fetch('counts.json',{cache:'no-store'}).then(r=>r.json()).then(data=>Object.assign(counts,data)).catch(()=>{})
+fetch('counts.json?v=8',{cache:'no-store'}).then(r=>r.json()).then(data=>Object.assign(counts,data)).catch(()=>{})
 async function decryptAsset(id){
  const secret=location.hash.slice(1).replaceAll('-','+').replaceAll('_','/')
  const raw=Uint8Array.from(atob(secret),x=>x.charCodeAt(0))
  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
- const res=await fetch(id+'.bin')
+ const res=await fetch(id+'.bin',id==='guests'?{cache:'no-store'}:{})
  if(!res.ok)throw Error()
  const bytes=new Uint8Array(await res.arrayBuffer())
  return crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))

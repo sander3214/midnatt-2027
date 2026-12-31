@@ -75,4 +75,4 @@ const lineArt=[
 function words(i,y,size){let lines=i===3?['Hvem kjenner','personen?']:i===2?['Pitchekonkurranse']:[games[i]]
 return lines.map((t,j)=>'<text y="'+(y+(j-(lines.length-1)/2)*37)+'" font-size="'+(i===2?size*.86:size)+'">'+t+'</text>').join('')}
 $('#goldmenu').innerHTML=games.map((v,i)=>`<g transform="translate(${224+i*331} 494)" text-anchor="middle"><rect x="-153" width="306" height="260" rx="15" fill="url(#card)" stroke="#caa775" stroke-width="1.5"/><text x="-115" y="39" font-size="20" opacity=".8">0${i+1}</text><g transform="translate(0 85) scale(.94)" stroke="currentColor" stroke-width="3.1" stroke-linejoin="round" stroke-linecap="round" fill="none">${lineArt[i]}</g><g fill="#fff4e3">${words(i,178,34)}</g><use href="#arr" transform="translate(0 229) scale(.74)"/></g>`).join('')
-</script><script src="morph.js?v=6"></script><script src="reveal.js?v=6"></script><script src="app.js?v=7"></script></html>
+</script><script src="morph.js?v=6"></script><script src="reveal.js?v=8"></script><script src="app.js?v=8"></script></html>

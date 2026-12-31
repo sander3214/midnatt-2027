@@ -5,7 +5,7 @@ const rules=[
 'To deltakere deler to minutter per produkt. Finn på navn og pris, selg produktet og avslutt med et slagord. Publikum kårer vinneren med applaus. Taperen drikker.',
 'Velg personen som sendte bildet og én bløffer. Dere har to minutter til å fortelle hvordan dere kjenner personen på bildet. Publikum får tre spørsmål og peker så samtidig. Lurer bløfferen flertallet, deler bløfferen ut 3 slurker. Ellers drikker bløfferen.'
 ]
-let game=-1,round=0,phase=0,timer=0,counts={mixes:1,products:6}
+let game=-1,round=0,phase=0,timer=0,counts={mixes:1,products:6,people:5}
 const extras=[[],[],[],[]],cache=new Map()
 const pad=n=>String(n).padStart(2,'0')
 function tick(){
@@ -34,16 +34,19 @@ function fit(){
  'translate('+(224+i*331)+' 494)'))
 }
 fit();addEventListener('resize',fit)
-fetch('counts.json',{cache:'no-store'}).then(r=>r.json()).then(data=>counts=data).catch(()=>{})
-async function unlock(id){
- if(cache.has(id))return cache.get(id)
+fetch('counts.json',{cache:'no-store'}).then(r=>r.json()).then(data=>Object.assign(counts,data)).catch(()=>{})
+async function decryptAsset(id){
  const secret=location.hash.slice(1).replaceAll('-','+').replaceAll('_','/')
  const raw=Uint8Array.from(atob(secret),x=>x.charCodeAt(0))
  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
  const res=await fetch(id+'.bin')
  if(!res.ok)throw Error()
  const bytes=new Uint8Array(await res.arrayBuffer())
- const image=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))
+ return crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))
+}
+async function unlock(id){
+ if(cache.has(id))return cache.get(id)
+ const image=await decryptAsset(id)
  const url=URL.createObjectURL(new Blob([image],{type:'image/png'}))
  cache.set(id,url);return url
 }
@@ -53,7 +56,7 @@ function icon(action,label,path){
  return `<button class="icon" data-do="${action}" title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`
 }
 const nav='<nav>'+icon('home','Alle leker','M20 12H4m7-7-7 7 7 7')+icon('full','Fullskjerm','M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6')+'</nav>'
-const total=()=>game===1?counts.mixes:game===2?counts.products+extras[2].length:extras[3].length
+const total=()=>game===1?counts.mixes:game===2?counts.products+extras[2].length:counts.people+extras[3].length
 function stopGame(){
  clearInterval(timer)
  stopReveal()
@@ -97,7 +100,8 @@ function note(){
  show('notes','<h3>Lapp '+(round+1)+'</h3><p>'+text+'</p>'+actions(btn(['Alle klare','Avslør forfatteren','Neste lapp'][phase],phase===2?'next':'advance',true)))
 }
 function picture(n){
- return game===2&&n<counts.products?'p'+n:extras[game][n-(game===2?counts.products:0)]
+ const included=game===2?counts.products:counts.people
+ return n<included?(game===2?'p':'g')+n:extras[game][n-included]
 }
 async function timedRound(){
  const id=picture(round),cue=game===2?'PITCH!':'FORTELL!'
@@ -115,6 +119,7 @@ async function timedRound(){
  if(!slide.isConnected)return
  slide.append(img)
  const next=round+1<total()?btn('Neste →','next',true):btn('Avslutt','intro',true)
+ const answer=id.startsWith('g')?btn('Vis fasit','answer'):''
  const began=performance.now()
  let last=-1
  function update(){
@@ -128,8 +133,8 @@ async function timedRound(){
   }
   if(overlay.isConnected){
    overlay.remove()
-   panel.insertAdjacentHTML('beforeend','<footer><time id="time" role="timer"></time>'+next+'</footer>')
-   if(round+1<total()&&picture(round+1).startsWith('p'))unlock(picture(round+1)).catch(()=>{})
+   panel.insertAdjacentHTML('beforeend','<footer><time id="time" role="timer"></time>'+answer+next+'</footer>')
+   if(round+1<total()&&!picture(round+1).startsWith('blob:'))unlock(picture(round+1)).catch(()=>{})
   }
   const left=Math.max(0,124-step)
   $('#time').textContent=pad(Math.floor(left/60))+':'+pad(left%60)
@@ -139,6 +144,24 @@ async function timedRound(){
  update()
  timer=setInterval(update,40)
 }
+async function showAnswer(button){
+ const slide=$('.slide')
+ button.disabled=true
+ try{
+  const bytes=await decryptAsset(picture(round)+'a')
+  if(!slide.isConnected)return
+  const label=document.createElement('strong')
+  label.className='answer'
+  label.setAttribute('role','status')
+  label.textContent=JSON.parse(new TextDecoder().decode(bytes))+' kjenner personen!'
+  slide.append(label)
+  clearInterval(timer)
+  button.remove()
+ }catch{
+  button.disabled=false
+  button.textContent='Prøv fasit igjen'
+ }
+}
 panel.onchange=e=>{
  if(e.target.type!=='file')return
  for(const f of e.target.files)if(f.type.startsWith('image/'))extras[game].push(URL.createObjectURL(f))
@@ -146,6 +169,7 @@ panel.onchange=e=>{
 }
 panel.onclick=e=>{
  switch(e.target.closest('button')?.dataset.do){
+ case 'answer':return showAnswer(e.target.closest('button'))
  case 'start':return start(0)
  case 'intro':return intro()
  case 'retry':return start(round)
